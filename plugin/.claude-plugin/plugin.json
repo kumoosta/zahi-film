@@ -1,7 +1,7 @@
 {
   "name": "zahi-film",
   "displayName": "زاهي فيلم",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "زاهي فيلم من زاهي ستوديو: أفلام قصيرة عربية مصنوعة بالكود، بأسلوب فوانيس رمضان، بصوتك، ورندر بكرت الشاشة بأمر واحد.",
   "author": { "name": "Zahi Studio", "url": "https://github.com/kumoosta" },
   "repository": "https://github.com/kumoosta/zahi-film",
