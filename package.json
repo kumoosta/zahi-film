@@ -1,0 +1,18 @@
+{
+  "name": "zahi-film",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zahi Film: Arabic-first short films made entirely in code, for Claude.",
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "scripts": {
+    "setup": "npm install && node node_modules/playwright-core/cli.js install chromium-headless-shell",
+    "render": "node render.mjs",
+    "pauses": "node tools/pauses.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.63.0",
+    "three": "^0.170.0"
+  }
+}
