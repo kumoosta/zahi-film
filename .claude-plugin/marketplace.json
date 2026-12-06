@@ -1,0 +1,8 @@
+{
+  "name": "zahi-film",
+  "description": "زاهي فيلم: أفلام قصيرة عربية مصنوعة بالكود بالكامل، من زاهي ستوديو.",
+  "owner": { "name": "Zahi Studio", "url": "https://github.com/kumoosta" },
+  "plugins": [
+    { "name": "zahi-film", "displayName": "زاهي فيلم", "description": "مخرج أفلام قصيرة عربية بالكود: أسلوب فوانيس رمضان، بصوتك، ورندر بكرت الشاشة بأمر واحد.", "category": "video", "source": "./plugin" }
+  ]
+}
