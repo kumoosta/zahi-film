@@ -21,15 +21,17 @@ console.log(`🎬 ${name}: ${W}x${H} · ${fps} fps · ${spec.dur}s`);
 const r = spawnSync(process.execPath, [path.join(ROOT, 'core/render/video.mjs'), dir, '--fps', String(fps), '--workers', workers, '--size', `${W}x${H}`, '--out', outV], { stdio: 'inherit', cwd: ROOT });
 if (r.status !== 0) process.exit(r.status || 1);
 
-const audio = [spec.voice, spec.music].filter(Boolean).map(a => path.join(dir, a)).filter(a => fs.existsSync(a));
+// sound: your voice (compressed), music under it, and the paper sound effects on the film's moments
+const tracks = [];
+if (spec.voice && fs.existsSync(path.join(dir, spec.voice))) tracks.push([path.join(dir, spec.voice), 'acompressor=threshold=-20dB:ratio=3:attack=5:release=80']);
+if (spec.music && fs.existsSync(path.join(dir, spec.music))) tracks.push([path.join(dir, spec.music), `volume=${spec.musicVolume ?? 0.12}`]);
+if (spec.sfx !== false) { const { writeSfx } = await import('./core/sfx.mjs'); tracks.push([writeSfx(spec, path.join(dir, 'out', 'sfx.wav')), `volume=${spec.sfxVolume ?? (spec.voice ? 0.35 : 0.6)}`]); }
 let ffArgs;
-if (!audio.length) ffArgs = ['-y', '-loglevel', 'error', '-i', outV, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-an', final];
+if (!tracks.length) ffArgs = ['-y', '-loglevel', 'error', '-i', outV, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-an', final];
 else {
-  const ins = audio.flatMap(a => ['-i', a]);
-  const mv = spec.musicVolume ?? 0.12;
-  const graph = audio.length === 2
-    ? `[1:a]aresample=48000,acompressor=threshold=-20dB:ratio=3:attack=5:release=80[v];[2:a]aresample=48000,volume=${mv}[m];[v][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]`
-    : `[1:a]aresample=48000,acompressor=threshold=-20dB:ratio=3:attack=5:release=80,loudnorm=I=-14:TP=-1.5:LRA=11[a]`;
+  const ins = tracks.flatMap(([f]) => ['-i', f]);
+  const graph = tracks.map(([, fx], i) => `[${i + 1}:a]aresample=48000,aformat=channel_layouts=stereo,${fx}[a${i}]`).join(';') + ';' +
+    tracks.map((_, i) => `[a${i}]`).join('') + `amix=inputs=${tracks.length}:duration=longest:normalize=0,atrim=0:${spec.dur},loudnorm=I=-14:TP=-1.5:LRA=11[a]`;
   ffArgs = ['-y', '-loglevel', 'error', '-i', outV, ...ins, '-filter_complex', graph, '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-shortest', final];
 }
 const m = spawnSync('ffmpeg', ffArgs, { stdio: 'inherit' });
