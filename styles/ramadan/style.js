@@ -13,6 +13,7 @@ const isLatin = s => /^[\x20-\x7E]+$/.test(s);
 
 export const PALETTES = {
   night: { sky: ['#030712', '#0b1d3a', '#15345a'], far: '#2b4f7e', mid: '#173058', near: '#0d1d3a', front: '#060c1c', gold: '#f0c463', light: '#ffc97a', panes: ['#ffb347', '#5fd38d', '#ff6b6b', '#7fb2ff'] },
+  royal: { sky: ['#010302', '#04120d', '#0b2a1f'], far: '#1e4a3b', mid: '#0e2b21', near: '#071812', front: '#020705', gold: '#e9c46a', light: '#ffd58a', panes: ['#ffcf6e', '#6fe3b0', '#fff1c9', '#ffb347'] },
   dusk: { sky: ['#140a24', '#3a1d4a', '#7a3d5c'], far: '#6a3d6e', mid: '#3e2250', near: '#22132f', front: '#0f0818', gold: '#f3c46d', light: '#ffcf86', panes: ['#ffb347', '#ffd36b', '#ff7a59', '#9fe0c0'] },
 };
 
@@ -154,7 +155,7 @@ export function build(spec, opts = {}) {
       T.push({ m: t1, a: b.t + (b.titleAt ?? (b.type === 'open' ? 1.5 : .4)), o: b.until ?? null, fx: 'grow' });
       if (b.sub) { const t2 = cutText(S, U, b.sub, { size: b.type === 'cta' ? (vertical ? .024 : .02) : (vertical ? .016 : .014), font: F.body, z: -.019, maxW: BW * .85 }); tint(t2, '#f4e8cf'); t2.position.set(0, ty - (b.type === 'cta' ? (vertical ? .065 : .05) : (vertical ? .05 : .045)), -.019); S.add(t2); T.push({ m: t2, a: b.t + (b.subAt ?? (b.type === 'open' ? 2.3 : 1.2)), o: b.until ?? null, fx: 'rise' }); }
     }
-    if (b.type === 'lanterns' && b.title) { const t = cutText(S, U, b.title, { size: vertical ? .034 : .028, font: F.kufi, z: -.02, maxW: BW * .85, glow: .4, glowCol: P.gold }); tint(t, P.gold); t.position.set(0, vertical ? .19 : .12, -.02); S.add(t); T.push({ m: t, a: b.t + .3, o: b.until ?? null, fx: 'grow' }); }
+    if (b.type === 'lanterns' && b.title) { const t = cutText(S, U, b.title, { size: vertical ? .034 : .028, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); t.position.set(0, vertical ? .19 : .12, -.02); S.add(t); T.push({ m: t, a: b.t + .3, o: b.until ?? null, fx: 'grow' }); }
     if (b.type === 'lanterns') b.items.forEach((it, i) => {
       const col = P.panes[i % P.panes.length], y0 = vertical ? -.075 - i * .038 : -.05 - i * .03;
       const t = cutText(S, U, it, { size: vertical ? .018 : .016, font: F.body, z: -.019, maxW: BW * .55, backing: P.front, ink: '#f4e8cf' }); t.position.set(-.01, y0, -.019); S.add(t);
