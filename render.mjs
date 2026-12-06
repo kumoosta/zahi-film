@@ -17,7 +17,7 @@ const name = path.basename(dir), outV = path.join(dir, 'out', 'video.mp4'), fina
 
 const ff = spawnSync('ffmpeg', ['-version']); if (ff.status !== 0) { console.error('ffmpeg مو مثبت. ثبته وتأكد إن أمر ffmpeg يشتغل من الطرفية.'); process.exit(2); }
 
-console.log(`🎬 ${name}: ${W}×${H} · ${fps} fps · ${spec.dur} ث`);
+console.log(`🎬 ${name}: ${W}x${H} · ${fps} fps · ${spec.dur}s`);
 const r = spawnSync(process.execPath, [path.join(ROOT, 'core/render/video.mjs'), dir, '--fps', String(fps), '--workers', workers, '--size', `${W}x${H}`, '--out', outV], { stdio: 'inherit', cwd: ROOT });
 if (r.status !== 0) process.exit(r.status || 1);
 
@@ -34,4 +34,4 @@ else {
 }
 const m = spawnSync('ffmpeg', ffArgs, { stdio: 'inherit' });
 if (m.status !== 0) { console.error('فشل دمج الصوت. الفيديو بدون صوت هنا: ' + outV); process.exit(1); }
-console.log(`✅ جاهز: ${final}`);
+console.log(`✅ Done: ${final}`);
