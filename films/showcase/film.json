@@ -1,0 +1,12 @@
+{ "style": "ramadan", "palette": "royal", "size": [1080, 1920], "fps": 30, "dur": 25,
+  "beats": [
+    { "t": 0, "type": "open", "title": "تشكيلة رمضان", "sub": "من متجرك", "titleAt": 0.6, "subAt": 1.4, "pull": 1.2, "until": 2.8 },
+    { "t": 3.0, "type": "product", "src": "perfume.jpg", "cutout": "auto", "title": "عود رويال", "caption": "إصدار رمضان", "until": 7.8 },
+    { "t": 8.2, "type": "gallery", "title": "التشكيلة كاملة", "items": [ { "src": "perfume.jpg", "caption": "عود" }, { "src": "musk.jpg", "caption": "مسك" }, { "src": "amber.jpg", "caption": "عنبر" } ], "until": 12.8 },
+    { "t": 13.1, "type": "counter", "title": "خصم الشهر", "to": 30, "suffix": "٪", "caption": "على التشكيلة كاملة", "until": 16.6 },
+    { "t": 16.9, "type": "phone", "screen": "متجرك", "app": "متجرك", "notes": [
+        { "title": "طلب جديد", "text": "عود رويال × ٢", "time": "الآن", "at": 18.0 },
+        { "title": "طلب جديد", "text": "مسك × ١", "time": "الآن", "at": 18.9 },
+        { "title": "تم الشحن", "text": "طلبك في الطريق", "time": "الآن", "at": 19.8 } ], "until": 21.9 },
+    { "t": 22.2, "type": "cta", "title": "رمضان كريم", "sub": "@yourstore", "titleAt": 0.4, "subAt": 1.2 }
+  ] }
