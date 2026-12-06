@@ -1,0 +1,13 @@
+{
+  "style": "ramadan",
+  "palette": "night",
+  "size": [1080, 1920],
+  "fps": 30,
+  "dur": 21,
+  "beats": [
+    { "t": 0, "type": "open", "title": "رمضان كريم", "sub": "من دار نسيم", "until": 5.2 },
+    { "t": 5.5, "type": "lanterns", "title": "عروض رمضان", "items": ["خصم على العطور", "توصيل مجاني", "هدية مع كل طلب"], "at": [7.2, 8.4, 9.6], "until": 12.8 },
+    { "t": 13, "type": "line", "text": "العرض لين آخر يوم في رمضان", "until": 16.2 },
+    { "t": 16.5, "type": "cta", "title": "اطلب الحين", "sub": "@darnaseem" }
+  ]
+}
