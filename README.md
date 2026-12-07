@@ -68,3 +68,5 @@ node render.mjs films/ramadan-demo
 ---
 
 📢 [قناة زاهي](https://t.me/zahiskills) · 🤖 [@zahiskillsbot](https://t.me/zahiskillsbot) · 🧰 [مكتبة مهارات زاهي](https://github.com/kumoosta/zahi-skills)
+
+𝕏 [@zahiskills](https://x.com/zahiskills) · 🎵 [تيك توك @zahiskills](https://www.tiktok.com/@zahiskills)
