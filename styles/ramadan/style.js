@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { sheet as paperSheet, skyPanel, text, paint, tex, GRAIN } from '/core/paper/paper.js';
 import { stage, aim } from '/core/paper/stage.js';
 import { seg, ss, eo, eio, back, track, mulberry, TAU } from '/core/paper/lib.js';
+import { profile, phrase, stretch, follow, readTime, DEFAULT_INTENT } from '/core/motion.js';
 
 // look: 'clean' (default) = crisp paper, no halo, no bloom, soft backlight · 'glow' = the original glowing lightbox
 let CLEAN = true;
@@ -144,11 +145,12 @@ function letters(x, str, font, size, fill) {
 }
 function cutText(S, U, str, o) {
   const size = Math.min(o.size, o.maxW ? o.size * o.maxW / (measure(str, o.font, o.size) + o.size * .6) : o.size), w = measure(str, o.font, size) + size * .6, h = size * 2.0;
-  return sheet({ U, w, h, z: o.z, trans: .35, glow: o.glow || 0, glowCol: o.glowCol || '#ffd38a', shadow: true, recv: false,
+  return withWords(str, sheet({ U, w, h, z: o.z, trans: .35, glow: o.glow || 0, glowCol: o.glowCol || '#ffd38a', shadow: true, recv: false,
     draw: x => { if (o.backing) { x.fillStyle = o.backing; x.fillRect(-w / 2, -h * .32, w, h * .64); } letters(x, str, o.font, size, o.backing ? (o.ink || '#111') : PAPER); },
     glowDraw: o.glow ? (x => letters(x, str, o.font, size, '#fff')) : null,
-    finish: { rim: .45, under: .35 } });
+    finish: { rim: .45, under: .35 } }));
 }
+const withWords = (str, m) => { m.userData.words = str; return m; };
 
 // a picture as paper: 'color' keeps its colours (printed card), 'gold'/'cut' makes a one-colour silhouette
 function imageSheet(U, img, o) {
@@ -190,6 +192,10 @@ export function build(spec, opts = {}) {
   const [W, H] = spec.size || [1080, 1920], aspect = W / H, vertical = H > W;
   const S = stage({ light: [0, .2, -.14], lightR: .32, lightCol: P.light, key: 1.3, amb: .2, floor: .25, fov: vertical ? 40 : 28, aspect, keyPos: [0, .5, .35], keyTarget: [0, -.05, -.08] });
   const { U } = S, R = mulberry(spec.seed || 7);
+  // motion (v0.4): every move is a phrase shaped by the film's intent; "motion": "v1" keeps the v0.3 moves exactly
+  const V1 = spec.motion === 'v1';
+  const MP = b => profile(b?.intent || spec.intent || DEFAULT_INTENT, b?.energy ?? spec.energy ?? .5);
+  const FILM = MP(null);
   const BW = vertical ? .36 : .64, BH = vertical ? .64 : .36;   // cavity
 
   // sky, crescent
@@ -229,7 +235,7 @@ export function build(spec, opts = {}) {
 
   // lanterns: hang from strings above the box; drop in on their beat
   const lanterns = [];
-  const LB = spec.beats.find(b => b.type === 'lanterns');
+  const LB = spec.beats.find(b => b.type === 'lanterns'), LP = MP(LB);
   const items = LB ? LB.items : [];
   const n = LB || spec.lanterns ? Math.max(3, items.length) : 0;
   for (let i = 0; i < n; i++) {
@@ -261,18 +267,19 @@ export function build(spec, opts = {}) {
   const T = [], products = [], phones = [], counters = [];
   const F = { title: '700 $ ArefRuqaa', kufi: '700 $ ReemKufi', body: '800 $ Tajawal' };
   for (const b of spec.beats) {
+    const bp = MP(b), tpush = T.push.bind(T), Tp = { push: o => tpush({ P: bp, bt: b.t, ...o }) };
     if (b.type === 'open' || b.type === 'cta') {
       const ty = b.type === 'open' ? (vertical ? .1 : .02) : (vertical ? -.085 : -.06);
       const t1 = cutText(S, U, b.title, { size: b.type === 'cta' ? (vertical ? .062 : .05) : (vertical ? .05 : .045), font: F.title, z: -.02, maxW: BW * .9, glow: .6, glowCol: P.gold }); tint(t1, P.gold); t1.position.set(0, ty, -.02); S.add(t1);
-      T.push({ m: t1, a: b.t + (b.titleAt ?? (b.type === 'open' ? 1.5 : .4)), o: b.until ?? null, fx: 'grow' });
+      Tp.push({ m: t1, a: b.t + (b.titleAt ?? (b.type === 'open' ? 1.5 : .4)), o: b.until ?? null, fx: 'grow' });
       if (b.logo && IMG[b.logo]) {
         const lg = imageSheet(U, IMG[b.logo], { w: b.logoSize || (vertical ? .09 : .07), z: -.021, mode: b.logoMode || 'color', color: P.gold, glow: b.logoGlow ?? .45, glowCol: '#ffffff' });
         lg.m.material.color.setScalar(b.logoGain ?? 1.0); lg.m.position.set(0, ty + (vertical ? .1 : .075), -.021); S.add(lg.m);
-        T.push({ m: lg.m, a: b.t + (b.logoAt ?? .3), o: b.until ?? null, fx: 'pop' });
+        Tp.push({ m: lg.m, a: b.t + (b.logoAt ?? .3), o: b.until ?? null, fx: 'pop' });
       }
-      if (b.sub) { const t2 = cutText(S, U, b.sub, { size: b.type === 'cta' ? (vertical ? .024 : .02) : (vertical ? .016 : .014), font: F.body, z: -.019, maxW: BW * .85 }); tint(t2, '#f4e8cf'); t2.position.set(0, ty - (b.type === 'cta' ? (vertical ? .065 : .05) : (vertical ? .05 : .045)), -.019); S.add(t2); T.push({ m: t2, a: b.t + (b.subAt ?? (b.type === 'open' ? 2.3 : 1.2)), o: b.until ?? null, fx: 'rise' }); }
+      if (b.sub) { const t2 = cutText(S, U, b.sub, { size: b.type === 'cta' ? (vertical ? .024 : .02) : (vertical ? .016 : .014), font: F.body, z: -.019, maxW: BW * .85 }); tint(t2, '#f4e8cf'); t2.position.set(0, ty - (b.type === 'cta' ? (vertical ? .065 : .05) : (vertical ? .05 : .045)), -.019); S.add(t2); Tp.push({ m: t2, a: b.t + (b.subAt ?? (b.type === 'open' ? 2.3 : 1.2)), o: b.until ?? null, fx: 'rise' }); }
     }
-    if (b.type === 'lanterns' && b.title) { const t = cutText(S, U, b.title, { size: vertical ? .034 : .028, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); t.position.set(0, vertical ? .19 : .12, -.02); S.add(t); T.push({ m: t, a: b.t + .3, o: b.until ?? null, fx: 'grow' }); }
+    if (b.type === 'lanterns' && b.title) { const t = cutText(S, U, b.title, { size: vertical ? .034 : .028, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); t.position.set(0, vertical ? .19 : .12, -.02); S.add(t); Tp.push({ m: t, a: b.t + .3, o: b.until ?? null, fx: 'grow' }); }
     if (b.type === 'lanterns') b.items.forEach((it, i) => {
       const col = P.panes[i % P.panes.length], y0 = vertical ? -.075 - i * .038 : -.05 - i * .03;
       const t = cutText(S, U, it, { size: vertical ? .018 : .016, font: F.body, z: -.019, maxW: BW * .55, backing: P.front, ink: '#f4e8cf' }); t.position.set(-.01, y0, -.019); S.add(t);
@@ -281,15 +288,15 @@ export function build(spec, opts = {}) {
       tint(dot, col, .7); S.add(dot);
       const at = (b.at || [])[i] ?? b.t + 1 + i;
       dot.position.set(-.01 + tw / 2 + .009, y0, -.0188);
-      T.push({ m: t, a: at, o: b.until ?? null, fx: 'rise' });
-      T.push({ m: dot, a: at, o: b.until ?? null, fx: 'pop' });
+      Tp.push({ m: t, a: at, o: b.until ?? null, fx: 'rise' });
+      Tp.push({ m: dot, a: at, o: b.until ?? null, fx: 'pop' });
     });
     if (b.type === 'product' && IMG[b.src]) {
       const cimg = b.cutout ? (b.cutout === 'auto' ? autoCutout(IMG[b.src], b.tolerance ?? 26) : IMG[b.cutout]) : null;
       const fp = framedPhoto(U, cimg || IMG[b.src], { w: vertical ? .15 : .13, z: -.028, backdrop: cimg ? [P.mid, P.far, P.near] : null }); tint(fp.frame, P.gold, .8);
       const fy = vertical ? .07 : .05;
       for (const m of [fp.frame, fp.photo]) { m.position.set(0, fy + fp.fh / 2, m.position.z); m.visible = false; S.add(m); }
-      const pr = { ms: [fp.frame, fp.photo], t: b.t, until: b.until ?? null, y: fy + fp.fh / 2 };
+      const pr = { ms: [fp.frame, fp.photo], t: b.t, until: b.until ?? null, y: fy + fp.fh / 2, P: bp };
       if (cimg) {   // the product steps out of its frame
         const ar = cimg.height / cimg.width, cw = Math.min(fp.fw * (b.popSize ?? .66), (fp.fh * .95) / ar), ch = cw * ar;
         const cs = imageSheet(U, cimg, { w: cw, z: 0, trans: .05 }); cs.m.material.color.setScalar(b.gain ?? 1.3);
@@ -298,8 +305,8 @@ export function build(spec, opts = {}) {
       }
       products.push(pr);
       b._capY = fy - fp.fh / 2 - (vertical ? .028 : .022) - (pr.drop || 0);
-      if (b.title) { const tt = cutText(S, U, b.title, { size: vertical ? .03 : .026, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); tt.position.set(0, vertical ? .2 : .14, -.02); S.add(tt); T.push({ m: tt, a: b.t + .5, o: b.until ?? null, fx: 'grow' }); }
-      if (b.caption) { const tc = cutText(S, U, b.caption, { size: vertical ? .018 : .016, font: F.body, z: -.019, maxW: BW * .6, backing: P.front, ink: '#f4e8cf' }); tc.position.set(0, b._capY ?? (vertical ? -.095 : -.08), -.019); S.add(tc); T.push({ m: tc, a: b.t + (b.captionAt ?? 1.2), o: b.until ?? null, fx: 'rise' }); }
+      if (b.title) { const tt = cutText(S, U, b.title, { size: vertical ? .03 : .026, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); tt.position.set(0, vertical ? .2 : .14, -.02); S.add(tt); Tp.push({ m: tt, a: b.t + .5, o: b.until ?? null, fx: 'grow' }); }
+      if (b.caption) { const tc = cutText(S, U, b.caption, { size: vertical ? .018 : .016, font: F.body, z: -.019, maxW: BW * .6, backing: P.front, ink: '#f4e8cf' }); tc.position.set(0, b._capY ?? (vertical ? -.095 : -.08), -.019); S.add(tc); Tp.push({ m: tc, a: b.t + (b.captionAt ?? 1.2), o: b.until ?? null, fx: 'rise' }); }
     }
     if (b.type === 'gallery') {   // up to 3 pictures (4 wide) hanging in a row, read right to left
       const list = (b.items || []).filter(it => IMG[it.src || it]).slice(0, vertical ? 3 : 4), nn = list.length;
@@ -310,11 +317,11 @@ export function build(spec, opts = {}) {
         const fp = framedPhoto(U, IMG[src], { w: gw, z: -.028 - (i % 2) * .004 }); tint(fp.frame, P.gold, .8);
         for (const m of [fp.frame, fp.photo]) { m.position.set(gx, gy + fp.fh / 2, m.position.z); m.visible = false; S.add(m); }
         const at = (b.at || [])[i] ?? b.t + .3 + i * .45;
-        products.push({ ms: [fp.frame, fp.photo], t: at, until: b.until ?? null, y: gy + fp.fh / 2, x: gx });
+        products.push({ ms: [fp.frame, fp.photo], t: at, until: b.until ?? null, y: gy + fp.fh / 2, x: gx, P: bp });
         b._gx.push([gx, gy, at]);
-        if (it.caption) { const tc = cutText(S, U, it.caption, { size: vertical ? .012 : .012, font: F.body, z: -.019, maxW: gap * .95, backing: P.front, ink: '#f4e8cf' }); tc.position.set(gx, gy - fp.fh / 2 - .016, -.019); S.add(tc); T.push({ m: tc, a: at + .8, o: b.until ?? null, fx: 'rise' }); }
+        if (it.caption) { const tc = cutText(S, U, it.caption, { size: vertical ? .012 : .012, font: F.body, z: -.019, maxW: gap * .95, backing: P.front, ink: '#f4e8cf' }); tc.position.set(gx, gy - fp.fh / 2 - .016, -.019); S.add(tc); Tp.push({ m: tc, a: at + .8, o: b.until ?? null, fx: 'rise' }); }
       });
-      if (b.title) { const tt = cutText(S, U, b.title, { size: vertical ? .03 : .026, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); tt.position.set(0, vertical ? .2 : .14, -.02); S.add(tt); T.push({ m: tt, a: b.t + .2, o: b.t + 1.2, fx: 'grow' }); }
+      if (b.title) { const tt = cutText(S, U, b.title, { size: vertical ? .03 : .026, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); tt.position.set(0, vertical ? .2 : .14, -.02); S.add(tt); Tp.push({ m: tt, a: b.t + .2, o: V1 ? b.t + 1.2 : b.t + .2 + 8 / (spec.fps || 30) + readTime(b.title, bp), fx: 'grow' }); }
     }
     if (b.type === 'phone') {   // a paper phone; notifications or messages drop onto its screen
       const pw = vertical ? .16 : .1, ph = pw * 1.95, g = new THREE.Group(), py = vertical ? -.015 : -.01;
@@ -344,9 +351,9 @@ export function build(spec, opts = {}) {
         return { m: c, a: nt.at ?? b.t + 1.2 + i * .9 };
       });
       g.position.set(0, py, -.03); g.visible = false; S.add(g);
-      phones.push({ g, cards, t: b.t, until: b.until ?? null, y: py, top, step: chh + pw * .035, chh });
+      phones.push({ P: bp, g, cards, t: b.t, until: b.until ?? null, y: py, top, step: chh + pw * .035, chh });
       b._py = py; b._ph = ph;
-      if (b.title) { const tt = cutText(S, U, b.title, { size: vertical ? .03 : .026, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); tt.position.set(0, vertical ? .2 : .14, -.02); S.add(tt); T.push({ m: tt, a: b.t + .2, o: b.until ?? null, fx: 'grow' }); }
+      if (b.title) { const tt = cutText(S, U, b.title, { size: vertical ? .03 : .026, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); tt.position.set(0, vertical ? .2 : .14, -.02); S.add(tt); Tp.push({ m: tt, a: b.t + .2, o: b.until ?? null, fx: 'grow' }); }
     }
     if (b.type === 'counter') {   // a paper odometer: digit strips roll behind a gold plate
       const to = Math.round(b.to ?? 100), from = Math.round(b.from ?? 0), nd = String(Math.max(Math.abs(to), Math.abs(from), 1)).length;
@@ -370,15 +377,30 @@ export function build(spec, opts = {}) {
       }
       g.position.set(0, cy, -.03); g.visible = false; S.add(g);
       const at = b.t + (b.countAt ?? .6);
-      counters.push({ g, strips, H, dh, dw, cy, from, to, a: at, d: b.duration ?? 1.8, t: b.t, until: b.until ?? null, r: Math.hypot(dw / 2, dh / 2) * 1.03 });
-      if (b.suffix) { const ts = cutText(S, U, b.suffix, { size: dh * .62, font: F.kufi, z: -.024, glow: 0 }); tint(ts, P.gold); ts.position.set(-(ww + dw * .5) / 2 - ts.geometry.parameters.width / 2, cy, -.024); S.add(ts); T.push({ m: ts, a: at + .2, o: b.until ?? null, fx: 'pop' }); }
-      if (b.prefix) { const tp = cutText(S, U, b.prefix, { size: dh * .5, font: F.kufi, z: -.024 }); tint(tp, P.gold); tp.position.set((ww + dw * .5) / 2 + tp.geometry.parameters.width / 2, cy, -.024); S.add(tp); T.push({ m: tp, a: at + .2, o: b.until ?? null, fx: 'pop' }); }
-      if (b.title) { const tt = cutText(S, U, b.title, { size: vertical ? .03 : .026, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); tt.position.set(0, cy + dh * 1.5, -.02); S.add(tt); T.push({ m: tt, a: b.t + .2, o: b.until ?? null, fx: 'grow' }); }
-      if (b.caption) { const tc = cutText(S, U, b.caption, { size: vertical ? .018 : .016, font: F.body, z: -.019, maxW: BW * .7, backing: P.front, ink: '#f4e8cf' }); tc.position.set(0, cy - dh * 1.25, -.019); S.add(tc); T.push({ m: tc, a: at + (b.duration ?? 1.8) * .7, o: b.until ?? null, fx: 'rise' }); }
+      counters.push({ P: bp, g, strips, H, dh, dw, cy, from, to, a: at, d: b.duration ?? 1.8, t: b.t, until: b.until ?? null, r: Math.hypot(dw / 2, dh / 2) * 1.03 });
+      if (b.suffix) { const ts = cutText(S, U, b.suffix, { size: dh * .62, font: F.kufi, z: -.024, glow: 0 }); tint(ts, P.gold); ts.position.set(-(ww + dw * .5) / 2 - ts.geometry.parameters.width / 2, cy, -.024); S.add(ts); Tp.push({ m: ts, a: at + .2, o: b.until ?? null, fx: 'pop' }); }
+      if (b.prefix) { const tp = cutText(S, U, b.prefix, { size: dh * .5, font: F.kufi, z: -.024 }); tint(tp, P.gold); tp.position.set((ww + dw * .5) / 2 + tp.geometry.parameters.width / 2, cy, -.024); S.add(tp); Tp.push({ m: tp, a: at + .2, o: b.until ?? null, fx: 'pop' }); }
+      if (b.title) { const tt = cutText(S, U, b.title, { size: vertical ? .03 : .026, font: F.kufi, z: -.02, maxW: BW * .85, backing: P.front, ink: P.gold }); tt.position.set(0, cy + dh * 1.5, -.02); S.add(tt); Tp.push({ m: tt, a: b.t + .2, o: b.until ?? null, fx: 'grow' }); }
+      if (b.caption) { const tc = cutText(S, U, b.caption, { size: vertical ? .018 : .016, font: F.body, z: -.019, maxW: BW * .7, backing: P.front, ink: '#f4e8cf' }); tc.position.set(0, cy - dh * 1.25, -.019); S.add(tc); Tp.push({ m: tc, a: at + (b.duration ?? 1.8) * .7, o: b.until ?? null, fx: 'rise' }); }
     }
-    if (b.type === 'line') { const t = cutText(S, U, b.text, { size: b.size || (vertical ? .022 : .022), font: F.body, z: -.019, maxW: BW * .62, backing: P.front, ink: '#f4e8cf' }); t.position.set(0, b.y ?? (vertical ? -.1 : -.08), -.019); S.add(t); T.push({ m: t, a: b.t + .1, o: b.until ?? null, fx: 'rise' }); }
+    if (b.type === 'line') { const t = cutText(S, U, b.text, { size: b.size || (vertical ? .022 : .022), font: F.body, z: -.019, maxW: BW * .62, backing: P.front, ink: '#f4e8cf' }); t.position.set(0, b.y ?? (vertical ? -.1 : -.08), -.019); S.add(t); Tp.push({ m: t, a: b.t + .1, o: b.until ?? null, fx: 'rise' }); }
   }
   T.forEach(o => { o.m.scale.x = .0001; o.m.visible = false; });
+
+  // reading rules (v0.4): nothing important starts in a scene's first 8 frames, every line stays long enough to read,
+  // and while a line is being read everything else holds still
+  const warnings = [], fr = 1 / (spec.fps || 30), reads = [];
+  if (!V1) T.forEach(o => {
+    const str = o.m.userData.words; if (!str || o.fx === 'pop') return;
+    if (o.a < o.bt + 8 * fr - 1e-6) {
+      if (spec.voice) warnings.push(`«${str}» starts ${Math.round((o.a - o.bt) / fr)} frames into its scene (under 8); kept for the voice`);
+      else o.a = o.bt + 8 * fr;
+    }
+    const need = readTime(str, o.P);
+    if (o.o != null && o.o - o.a < need - 1e-6) warnings.push(`«${str}» is on screen ${(o.o - o.a).toFixed(2)} s; it needs ${need.toFixed(2)} s to be read`);
+    reads.push([o.a + .15, o.a + .15 + Math.min(need, 1.6)]);
+  });
+  warnings.forEach(w => console.warn('zahi-film: ' + w));
 
   // camera: framing per beat
   const keys = [];
@@ -407,8 +429,10 @@ export function build(spec, opts = {}) {
   const LT = LB ? (LB.at || items.map((_, i) => LB.t + 1 + i)) : [];
   const lightOn = spec.lightOn ?? (spec.beats[0].t + .6);
   let focus = .5;
+  const clamp01 = x => Math.max(0, Math.min(1, x));
+  const calm = t => { if (V1) return 1; let k = 0; for (const [a, b] of reads) k = Math.max(k, Math.min(ss(seg(t, a - .3, a)), 1 - ss(seg(t, b, b + .4)))); return 1 - .65 * k; };   // stillness while reading
   return {
-    DUR,
+    DUR, warnings,
     update(t) {
       const on = ss(seg(t, lightOn, lightOn + .8));
       U.uLit.value = .08 + .92 * on * (1 + .04 * Math.sin(7.3 * t) * Math.sin(3.1 * t));
@@ -420,9 +444,11 @@ export function build(spec, opts = {}) {
       // lanterns drop in and sway; light on their word
       const drop = LB ? LB.t : 0;
       lanterns.forEach((l, i) => {
-        const d = eo(seg(t, drop + i * .15, drop + .9 + i * .15)), bounce = Math.sin(Math.max(0, t - drop - .9 - i * .15) * 6) * Math.exp(-Math.max(0, t - drop - .9 - i * .15) * 2.5) * .006;
+        const st = V1 ? .15 : LP.lag / 30 * .9;   // each lantern trails the one before it
+        const d = V1 ? eo(seg(t, drop + i * st, drop + .9 + i * st)) : phrase(t, drop + i * st, LP, { dur: LP.dur * .9 });
+        const bounce = V1 ? Math.sin(Math.max(0, t - drop - .9 - i * st) * 6) * Math.exp(-Math.max(0, t - drop - .9 - i * st) * 2.5) * .006 : 0;
         const y = l.y + (1 - d) * .32 + bounce + lift(t);
-        const sw = .06 * Math.sin(t * 1.1 + l.ph) * (1 - .5 * d) + .04 * (1 - d) * Math.sin(t * 6);
+        const sw = (.06 * Math.sin(t * 1.1 + l.ph) * (1 - .5 * Math.min(1, d)) + .04 * (1 - Math.min(1, d)) * Math.sin(t * 6)) * calm(t);
         for (const m of [l.L, l.glass]) { m.position.y = y; m.rotation.z = sw; }
         const at = LT[i] ?? (drop + 1.2 + i * .4);
         const k = ss(seg(t, at, at + .12)) * (1 + .7 * Math.exp(-Math.max(0, t - at) * 6) * (t > at ? 1 : 0)) * (1 + .05 * Math.sin(t * 9 + l.ph));
@@ -430,26 +456,33 @@ export function build(spec, opts = {}) {
         l.L.visible = l.glass.visible = t > drop - .1;
       });
       products.forEach(p => {
-        const d = eo(seg(t, p.t, p.t + 1.0)), out = p.until != null ? eio(seg(t, p.until, p.until + .8)) : 0;
+        const d = V1 ? eo(seg(t, p.t, p.t + 1.0)) : phrase(t, p.t, p.P);
+        const out = p.until == null ? 0 : V1 ? eio(seg(t, p.until, p.until + .8)) : phrase(t, p.until, p.P, { dur: Math.min(.8, p.P.dur * .8), over: 0 });
+        const bob = V1 ? Math.sin(Math.max(0, t - p.t - 1) * 5) * Math.exp(-Math.max(0, t - p.t - 1) * 2.5) * .005 : 0;
         for (const m of p.ms) {
           m.visible = t > p.t - .05 && out < 1;
-          m.position.y = p.y + (1 - d) * .34 + out * .4 + Math.sin(Math.max(0, t - p.t - 1) * 5) * Math.exp(-Math.max(0, t - p.t - 1) * 2.5) * .005;
-          m.rotation.z = .03 * Math.sin(t * 1.0) * (1 - .5 * d) + .05 * (1 - d) * Math.sin(t * 5);
+          m.position.y = p.y + (1 - d) * .34 + out * .4 + bob;
+          m.rotation.z = (.03 * Math.sin(t * 1.0) * (1 - .5 * Math.min(1, d)) + .05 * (1 - Math.min(1, d)) * Math.sin(t * 5)) * (V1 ? 1 : calm(t));
         }
       });
-      products.forEach(p => { if (!p.cut) return; const k = back(seg(t, p.popAt, p.popAt + .55)); p.cut.visible = k > .002; p.cut.scale.set(Math.max(.0001, k), Math.max(.0001, k), 1); p.cut.position.y = p.cy - (1 - Math.min(1, k)) * .03 + .003 * Math.sin(Math.max(0, t - p.popAt) * 2); });
+      products.forEach(p => { if (!p.cut) return; const k = V1 ? back(seg(t, p.popAt, p.popAt + .55)) : Math.max(0, phrase(t, p.popAt, p.P, { dur: Math.max(.35, p.P.dur * .55), ant: 0 })); p.cut.visible = k > .002; p.cut.scale.set(Math.max(.0001, k), Math.max(.0001, k), 1); p.cut.position.y = p.cy - (1 - Math.min(1, k)) * .03 + .003 * Math.sin(Math.max(0, t - p.popAt) * 2); });
       phones.forEach(ph => {
-        const d = eo(seg(t, ph.t, ph.t + .9)), out = ph.until != null ? eio(seg(t, ph.until, ph.until + .7)) : 0;
+        const d = V1 ? eo(seg(t, ph.t, ph.t + .9)) : phrase(t, ph.t, ph.P, { dur: ph.P.dur * .85 });
+        const out = ph.until == null ? 0 : V1 ? eio(seg(t, ph.until, ph.until + .7)) : phrase(t, ph.until, ph.P, { dur: Math.min(.7, ph.P.dur * .7), over: 0 });
         ph.g.visible = t > ph.t - .05 && out < 1; ph.g.position.y = ph.y - (1 - d) * .45 - out * .45; ph.g.rotation.z = (1 - d) * .25 + .01 * Math.sin(t * .9);
         ph.cards.forEach((c, i) => {
-          const k = back(seg(t, c.a, c.a + .4)); let slot = 0; for (let j = i + 1; j < ph.cards.length; j++) slot += eio(seg(t, ph.cards[j].a, ph.cards[j].a + .35));
-          c.m.visible = k > .002; c.m.scale.set(Math.max(.0001, Math.min(1.04, .8 + .2 * k)), Math.max(.0001, k), 1); c.m.position.y = ph.top - ph.chh / 2 - slot * ph.step + (1 - Math.min(1, k)) * ph.chh * .6;
+          const co = { dur: Math.max(.25, ph.P.dur * .4), ant: 0 }, fl = follow(ph.P, .3);
+          const k = V1 ? back(seg(t, c.a, c.a + .4)) : Math.max(0, phrase(t, c.a, ph.P, co)); let slot = 0;
+          for (let j = i + 1; j < ph.cards.length; j++) slot += V1 ? eio(seg(t, ph.cards[j].a, ph.cards[j].a + .35)) : phrase(t, ph.cards[j].a + fl.delay, fl.P, { dur: Math.max(.3, ph.P.dur * .35), ant: 0 });
+          const sq = V1 ? { along: 1, across: 1 } : stretch(t, c.a, ph.P, co);
+          c.m.visible = k > .002; c.m.scale.set(Math.max(.0001, Math.min(1.04, .8 + .2 * k) * sq.across), Math.max(.0001, k * sq.along), 1); c.m.position.y = ph.top - ph.chh / 2 - slot * ph.step + (1 - Math.min(1, k)) * ph.chh * .6;
         });
       });
       counters.forEach(c => {
-        const d = eo(seg(t, c.t, c.t + .8)), out = c.until != null ? eio(seg(t, c.until, c.until + .6)) : 0;
+        const d = V1 ? eo(seg(t, c.t, c.t + .8)) : phrase(t, c.t, c.P, { dur: c.P.dur * .8 });
+        const out = c.until == null ? 0 : V1 ? eio(seg(t, c.until, c.until + .6)) : phrase(t, c.until, c.P, { dur: Math.min(.6, c.P.dur * .6), over: 0 });
         c.g.visible = t > c.t - .05 && out < 1; c.g.position.y = c.cy - (1 - d) * .4 - out * .4;
-        const v = c.from + (c.to - c.from) * eo(seg(t, c.a, c.a + c.d));
+        const v = c.from + (c.to - c.from) * (V1 ? eo(seg(t, c.a, c.a + c.d)) : clamp01(phrase(t, c.a, c.P, { dur: c.d, ant: 0, over: 0, curve: 'out' })));   // a number never rolls past its value
         c.strips.forEach(s => {
           const P10 = 10 ** s.p; let pos;
           if (s.p === 0) pos = ((v % 10) + 10) % 10; else { const base = Math.floor(v / P10) % 10, r = v % P10; pos = base + Math.max(0, r - (P10 - 1)); }
@@ -461,10 +494,12 @@ export function build(spec, opts = {}) {
       // texts: grow from the right edge (calligraphy) or rise (body)
       T.forEach(o => {
         if (o.after && !o.done) { o.after(o.m); o.done = true; }
-        let k = o.fx === 'grow' ? eo(seg(t, o.a, o.a + .7)) : back(seg(t, o.a, o.a + .45));
-        if (o.fx === 'pop') { k *= 1 - (o.o != null ? ss(seg(t, o.o, o.o + .35)) : 0); o.m.visible = k > .003; o.m.scale.set(Math.max(.0001, k), Math.max(.0001, k), 1); return; }
+        const to = o.fx === 'grow' ? { dur: o.P.dur * .7, ant: 0, over: 0 } : { dur: Math.max(.3, o.P.dur * .45), ant: 0 };
+        let k = V1 ? (o.fx === 'grow' ? eo(seg(t, o.a, o.a + .7)) : back(seg(t, o.a, o.a + .45))) : Math.max(0, phrase(t, o.a, o.P, to));
+        const sq = V1 || o.fx === 'grow' ? { along: 1, across: 1 } : stretch(t, o.a, o.P, to);   // texts may stretch a little; the product never
+        if (o.fx === 'pop') { k *= 1 - (o.o != null ? ss(seg(t, o.o, o.o + .35)) : 0); o.m.visible = k > .003; o.m.scale.set(Math.max(.0001, k * sq.across), Math.max(.0001, k * sq.along), 1); return; }
         if (o.o != null) k *= 1 - ss(seg(t, o.o, o.o + .35));
-        o.m.visible = k > .003; o.m.scale.x = Math.max(.0001, o.fx === 'grow' ? k : Math.min(1, k)); o.m.scale.y = o.fx === 'rise' ? Math.min(1.08, .6 + .4 * k) : 1;
+        o.m.visible = k > .003; o.m.scale.x = Math.max(.0001, (o.fx === 'grow' ? k : Math.min(1, k)) * sq.across); o.m.scale.y = o.fx === 'rise' ? Math.min(1.08, .6 + .4 * k) * sq.along : 1;
       });
       const p = cam(t); aim(S.cam, p, t, { hand: .0005 }); focus = Math.max(.05, p[2] - Math.min(-.03, p[5]));
     },
